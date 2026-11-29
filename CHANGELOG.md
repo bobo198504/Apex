@@ -5,6 +5,26 @@
 `*` 和 `+` 会变成同一种圆点，符号的区分就没了）。只写"改了什么"。
 -->
 
+## 1.13.11
+
+## 更新内容
+
+```
++ 版本号：主程序 1.13.11
+# 修复普通窗口最大化、任务栏仍可见时任务栏文字消失
+# 修复视频全屏时任务栏文字没有隐藏，退出全屏后不能稳定回到任务栏上方
+# 修复熄屏时任务栏文字穿透熄灭黑窗或周期性闪动
+```
+
+## What's changed
+
+```
++ Version: the host is 1.13.11
+# Fixed taskbar text disappearing when a normal window is maximized while the taskbar remains visible
+# Fixed taskbar text remaining visible over fullscreen video and not reliably returning above the taskbar afterwards
+# Fixed taskbar text showing through or periodically flashing above the Media Control screen-off cover
+```
+
 ## 1.13.2
 
 ## 更新内容

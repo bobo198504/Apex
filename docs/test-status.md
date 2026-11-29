@@ -1,5 +1,87 @@
 # Apex 测试状态记录
 
+## 2026-11-28 — Apex 1.13.11
+
+用户验证：最大化消失已修复。熄屏时文字仍会周期性闪一下。原因是 1 秒 `Refresh()` 仍先提升并更新文字窗，
+随后 200 毫秒 Z 序保护再把它压回黑影后。修复为熄屏覆盖层存在时暂停常规刷新、只维护黑影优先的 Z 序；
+覆盖层结束后恢复一次正常刷新。
+
+- `check_apex_taskbar_display`：通过
+- `test/run_all.sh` 构建层：27 项通过
+- `apex/build.sh`：通过
+- 本地部署：Apex 1.13.11 已部署到 `D:\App protable\Apex`
+- 熄屏期间无闪动：由用户验证
+
+## 2026-11-28 — Apex 1.13.10
+
+最大化现场取证：ChatGPT 窗口 `Zoom=True`、矩形 `0,0,3840,2128`，任务栏仍为 `0,2128,3840,2160`，
+`QUNS=5`，没有全屏误判。Apex 两个文字窗为 `Visible=True`、`Topmost=True`，但 `GetWindow` 显示
+`Shell_TrayWnd` 位于它们上方，截图任务栏区域没有文字。根因是任务栏透明时文字可透出，最大化使任务栏变成
+不透明后文字被盖住。修复为持续把文字窗重新置顶；熄屏覆盖层存在时仍明确把文字窗放到黑影之后。
+
+- `check_apex_taskbar_display`：通过
+- `test/run_all.sh` 构建层：27 项通过
+- `apex/build.sh`：通过
+- 本地部署：Apex 1.13.10 已部署到 `D:\App protable\Apex`
+- 最大化现场复核：`EnumWindows` 中两个 `ApexTaskbarDisplayWnd` 已排在 `Shell_TrayWnd` 之前；部署后截图确认
+  任务栏文字重新显示
+- 熄屏 Z 序：需在最终部署上复测
+
+## 2026-11-28 — Apex 1.13.9
+
+用户验证：视频全屏与媒体控制熄屏已经正常；随后窗口最大化时文字仍被盖住。日志中没有新的全屏隐藏记录，
+因此不是全屏判断误杀。定位到 `HideSide` 隐藏文字窗后仍保留 `g_topmostInitialized=true`，恢复时使用
+`SWP_NOZORDER` 跳过重新置顶，普通最大化窗口于是可以盖住文字。修复为隐藏时清除置顶记忆。
+
+- `check_apex_taskbar_display`：通过
+- `test/run_all.sh` 构建层：27 项通过
+- `apex/build.sh`：通过
+- 本地部署：Apex 1.13.9 已部署到 `D:\App protable\Apex`
+- 视频全屏退出后最大化窗口：由用户验证
+
+## 2026-11-28 — Apex 1.13.8
+
+用户复现视频全屏后读取真实桌面状态：Firefox 前台窗口覆盖 `0,0,3840,2160`，`Shell_TrayWnd` 仍
+`Visible=True`、矩形仍为 `0,2128,3840,2160`，DWM 未遮盖；但 `SHQueryUserNotificationState` 返回
+`QUNS_BUSY=2`。正常桌面此前返回 `QUNS_ACCEPTS_NOTIFICATIONS=5`。因此视频全屏必须按“覆盖本屏 +
+`QUNS_BUSY`”识别，不能只依赖任务栏窗口矩形。按用户要求，判断已收敛为只跟系统 `QUNS` 状态走，并把
+“前台窗口是否覆盖任务栏所在屏”作为唯一几何范围限制；不再检查 DWM、任务栏窗口厚度或鼠标命中。
+
+- `check_apex_taskbar_display`：通过
+- `test/run_all.sh` 构建层：27 项通过
+- `apex/build.sh`：通过
+- 本地部署：Apex 1.13.8 已部署到 `D:\App protable\Apex`
+- 浏览器视频全屏：由用户验证
+- 普通无边框全屏：由用户验证
+- 媒体控制熄屏黑窗：新增 Z 序保护；覆盖层存在时任务栏文字窗明确放到黑影之后，覆盖层消失后恢复
+
+## 2026-11-28 — Apex 1.13.5
+
+用户验证反馈：1.13.4 只认 D3D/演示模式，浏览器视频全屏没有触发隐藏。现在恢复窗口覆盖与任务栏实际可见性
+组合判断，但不使用会被全屏窗口干扰的 `WindowFromPoint`：任务栏窗口有正常可见厚度时保留文字，任务栏确实
+收起时隐藏；普通全屏和视频全屏由此区分。媒体控制熄屏黑窗仍保持“不触发隐藏、按 Z 序覆盖”的例外。
+
+- `check_apex_taskbar_display`：通过
+- `test/run_all.sh` 构建层：27 项通过
+- `apex/build.sh`：通过
+- 本地部署：Apex 1.13.5 已部署到 `D:\App protable\Apex`
+- 普通无边框全屏 + TranslucentTB：由用户验证
+- 浏览器/播放器视频全屏：由用户验证
+
+## 2026-11-27 — Apex 1.13.4
+
+复现确认：普通无边框全屏窗口覆盖显示器后，旧逻辑把窗口矩形当成视频/游戏全屏，又因全屏窗口干扰任务栏鼠标
+命中而误判任务栏被盖住，于是主动隐藏 Apex 文字。现在只用 Windows 报告的独占 D3D 全屏/演示模式触发隐藏，
+普通全屏窗口不再参与判断。
+
+- `check_apex_taskbar_display`：通过（普通覆盖屏幕的窗口不触发隐藏，仅 D3D/演示模式触发）
+- `test/run_all.sh` 构建层：27 项通过
+- `apex/build.sh`：通过
+- 装配层：`check_apex_icons`、`check_apex_endtoend`、`check_apex_persist`、`check_apex_flyout` 仍受当前工具
+  会话无法取得桌面托盘/输入上下文影响而红；退出码、日志和症状均与 `docs/rules/gates.md` 记录的已知环境性红一致
+- 本地部署：Apex 1.13.4 已部署，构建产物与 `D:\App protable\Apex\apex.exe` 的 SHA-256 一致
+- 普通无边框全屏 + TranslucentTB 不透明/透明切换：由用户验证
+
 ## 2026-11-27 — Apex 1.13.2
 
 本轮只修改宿主任务栏全屏判断和共享布局测试辅助：窗口覆盖显示器但 Windows 任务栏仍在该屏实际可见时，

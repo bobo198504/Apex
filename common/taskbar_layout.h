@@ -147,12 +147,15 @@ inline bool UseNearEnd(int storedPosition, bool, bool iconsLeftAligned)
   return EffectiveTaskbarSide(storedPosition, iconsLeftAligned) != 0;
 }
 
-// A window covering the monitor is not enough to call it fullscreen: a maximized window can reach the monitor
-// rectangle while Windows' taskbar is still visible (TranslucentTB makes that case especially common). Geometry
-// only confirms fullscreen when the taskbar is absent at the foreground monitor's taskbar point.
-inline bool GeometryConfirmsFullscreen(bool windowCoversMonitor, bool taskbarVisibleAtPoint)
+// Follow the system's fullscreen/notification state instead of inferring it from Shell_TrayWnd. On Windows 11 a
+// browser's fullscreen video leaves that window "visible" at its normal rectangle while the compositor removes it
+// from the screen. QUNS_BUSY is the system's answer there; D3D/presentation are the other two fullscreen signals.
+inline bool FullscreenSignalHidesTaskbar(bool sameTaskbarMonitor, bool windowCoversMonitor,
+                                        bool systemBusy,
+                                        bool d3dFullScreen, bool presentationMode)
 {
-  return windowCoversMonitor && !taskbarVisibleAtPoint;
+  return sameTaskbarMonitor && windowCoversMonitor &&
+         (systemBusy || d3dFullScreen || presentationMode);
 }
 
 // The two words are one reading unit, not two equal halves of the taskbar. Centring each word in height/2 made

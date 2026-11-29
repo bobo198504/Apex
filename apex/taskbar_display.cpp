@@ -78,8 +78,8 @@ int g_fontPixels = 0;
 ULONG_PTR g_gdiplusToken = 0;
 bool g_gdiplus = false;
 bool g_visible[2] = {false, false};
-bool g_topmostInitialized[2] = {false, false};
 bool g_hiddenByFullscreen = false;
+bool g_belowScreenCover = false;
 
 struct WidthMemory
 {
@@ -211,42 +211,22 @@ bool TaskbarIconsAreLeftAligned()
   return result == ERROR_SUCCESS && size == sizeof(value) && value == 0;
 }
 
-bool TaskbarVisibleAtForegroundMonitor(HWND foreground, const RECT &monitor)
+bool TaskbarBelongsToMonitor(const RECT &monitor)
 {
   HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
-  RECT bar = {};
-  if (!taskbar || !IsWindowVisible(taskbar) || !GetWindowRect(taskbar, &bar))
+  if (!taskbar)
     return false;
   MONITORINFO taskbarMonitor = {};
   taskbarMonitor.cbSize = sizeof(taskbarMonitor);
   if (!GetMonitorInfoW(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), &taskbarMonitor))
     return false;
-  if (!EqualRect(&taskbarMonitor.rcMonitor, &monitor))
-    return false;
-  RECT overlap = {};
-  if (!IntersectRect(&overlap, &bar, &monitor) ||
-      overlap.right - overlap.left <= 4 || overlap.bottom - overlap.top <= 4)
-    return false;
-  POINT point = {(overlap.left + overlap.right) / 2, (overlap.top + overlap.bottom) / 2};
-  HWND hit = WindowFromPoint(point);
-  if (!hit)
-    return false;
-  HWND root = GetAncestor(hit, GA_ROOT);
-  wchar_t cls[128] = {};
-  GetClassNameW(hit, cls, (int)(sizeof(cls) / sizeof(cls[0])));
-  if (!std::wcscmp(cls, L"ApexTaskbarDisplayWnd") || root == foreground)
-    return !std::wcscmp(cls, L"ApexTaskbarDisplayWnd");
-  DWORD taskbarPid = 0;
-  DWORD hitPid = 0;
-  GetWindowThreadProcessId(taskbar, &taskbarPid);
-  GetWindowThreadProcessId(hit, &hitPid);
-  return root == taskbar || hit == taskbar || (taskbarPid && hitPid == taskbarPid);
+  return EqualRect(&taskbarMonitor.rcMonitor, &monitor) != FALSE;
 }
 
 struct ScreenCoverScan
 {
   RECT monitor = {};
-  bool found = false;
+  HWND window = nullptr;
 };
 
 BOOL CALLBACK FindScreenCover(HWND window, LPARAM parameter)
@@ -260,18 +240,27 @@ BOOL CALLBACK FindScreenCover(HWND window, LPARAM parameter)
   if (rect.left <= scan->monitor.left + 2 && rect.top <= scan->monitor.top + 2 &&
       rect.right >= scan->monitor.right - 2 && rect.bottom >= scan->monitor.bottom - 2)
   {
-    scan->found = true;
+    scan->window = window;
     return FALSE;
   }
   return TRUE;
 }
 
-bool ScreenCoverAtForegroundMonitor(const RECT &monitor)
+bool ScreenCoverWindowAtMonitor(const RECT &monitor, HWND *out)
 {
+  if (out)
+    *out = nullptr;
   ScreenCoverScan scan;
   scan.monitor = monitor;
   EnumWindows(FindScreenCover, (LPARAM)&scan);
-  return scan.found;
+  if (out)
+    *out = scan.window;
+  return scan.window != nullptr;
+}
+
+bool ScreenCoverAtForegroundMonitor(const RECT &monitor)
+{
+  return ScreenCoverWindowAtMonitor(monitor, nullptr);
 }
 
 int EffectiveFontSize(const Geometry &geometry)
@@ -339,8 +328,17 @@ bool CurrentGeometry(int requestedFont, Geometry *out)
   return true;
 }
 
+const char *g_fullscreenReason = "none";
+int g_fullscreenQuns = 0;
+bool g_fullscreenCovers = false;
+bool g_fullscreenSameMonitor = false;
+
 bool ForegroundIsFullscreen()
 {
+  g_fullscreenReason = "none";
+  g_fullscreenQuns = 0;
+  g_fullscreenCovers = false;
+  g_fullscreenSameMonitor = false;
   HWND foreground = GetForegroundWindow();
   if (!foreground || !IsWindowVisible(foreground) || IsIconic(foreground))
     return false;
@@ -360,23 +358,36 @@ bool ForegroundIsFullscreen()
   if (GetWindowRect(foreground, &window) &&
       GetMonitorInfoW(MonitorFromWindow(foreground, MONITOR_DEFAULTTONEAREST), &monitor))
   {
-    RECT target = monitor.rcMonitor;
     // A screen-cover window already owns the taskbar point and therefore hides everything behind it by z-order.
     // Hiding Apex's strip here would only force a later full redraw when the cover disappears.
-    if (ScreenCoverAtForegroundMonitor(target))
+    if (ScreenCoverAtForegroundMonitor(monitor.rcMonitor))
+    {
+      g_fullscreenReason = "screen-cover";
       return false;
-    const bool coversMonitor =
+    }
+
+    g_fullscreenSameMonitor = TaskbarBelongsToMonitor(monitor.rcMonitor);
+    const RECT target = monitor.rcMonitor;
+    g_fullscreenCovers =
         window.left <= target.left + 2 && window.top <= target.top + 2 &&
         window.right >= target.right - 2 && window.bottom >= target.bottom - 2;
-    const bool taskbarVisible = TaskbarVisibleAtForegroundMonitor(foreground, target);
-    if (taskbar::GeometryConfirmsFullscreen(coversMonitor, taskbarVisible))
-      return true;
-  }
 
-  QUERY_USER_NOTIFICATION_STATE state = QUNS_NOT_PRESENT;
-  if (SUCCEEDED(SHQueryUserNotificationState(&state)) &&
-      (state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE))
-    return true;
+    QUERY_USER_NOTIFICATION_STATE state = QUNS_NOT_PRESENT;
+    if (SUCCEEDED(SHQueryUserNotificationState(&state)))
+      g_fullscreenQuns = (int)state;
+    const bool systemBusy = state == QUNS_BUSY;
+    const bool d3dFullScreen = state == QUNS_RUNNING_D3D_FULL_SCREEN;
+    const bool presentationMode = state == QUNS_PRESENTATION_MODE;
+    if (taskbar::FullscreenSignalHidesTaskbar(
+            g_fullscreenSameMonitor, g_fullscreenCovers, systemBusy, d3dFullScreen,
+            presentationMode))
+    {
+      g_fullscreenReason = d3dFullScreen       ? "d3d-fullscreen"
+                           : presentationMode ? "presentation-mode"
+                           : "video-fullscreen";
+      return true;
+    }
+  }
   return false;
 }
 
@@ -1146,20 +1157,63 @@ void RefreshSide(int side, bool iconsLeftAligned)
     x = (int)placed;
     y = geometry.bar.top + (barHeight - height) / 2;
   }
-  // First show goes into the topmost band. Once it is already visible, moving/resizing must not promote it above
-  // a screen-off window (or any later topmost overlay) on every one-second refresh.
-  const UINT positionFlags =
-      SWP_NOACTIVATE | SWP_SHOWWINDOW | (g_topmostInitialized[side] ? SWP_NOZORDER : 0);
-  SetWindowPos(g_windows[side], HWND_TOPMOST, x, y, width, height, positionFlags);
-  g_topmostInitialized[side] = true;
+  // Shell_TrayWnd is itself topmost and can move above this window when TranslucentTB or Explorer restacks the
+  // taskbar. Staying merely "topmost" is not enough: the text must remain directly above the taskbar, otherwise
+  // an opaque maximized-taskbar state hides it while a transparent one lets it show through.
+  SetWindowPos(g_windows[side], HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
   g_visible[side] = true;
   Render(g_windows[side], columns, columnCount, width, height, geometry, side);
 }
 
+bool PollScreenCoverZOrder()
+{
+  HWND taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+  MONITORINFO monitor = {};
+  monitor.cbSize = sizeof(monitor);
+  if (!taskbar ||
+      !GetMonitorInfoW(MonitorFromWindow(taskbar, MONITOR_DEFAULTTONEAREST), &monitor))
+    return false;
+
+  HWND cover = nullptr;
+  if (ScreenCoverWindowAtMonitor(monitor.rcMonitor, &cover))
+  {
+    if (!g_belowScreenCover)
+      SettingsLog("taskbar display: kept below the MediaControl screen cover");
+    g_belowScreenCover = true;
+    for (int side = 0; side < 2; ++side)
+      if (g_windows[side] && IsWindowVisible(g_windows[side]))
+        SetWindowPos(g_windows[side], cover, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+    return true;
+  }
+
+  // Reassert above Shell_TrayWnd on each poll. The screen-off cover was handled above, so this cannot punch a hole
+  // through MediaControl's black window.
+  if (g_belowScreenCover)
+  {
+    g_belowScreenCover = false;
+    SettingsLog("taskbar display: restored above the desktop after the screen cover ended");
+  }
+  for (int side = 0; side < 2; ++side)
+    if (g_windows[side] && IsWindowVisible(g_windows[side]))
+      SetWindowPos(g_windows[side], HWND_TOPMOST, 0, 0, 0, 0,
+                   SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+  return false;
+}
+
 void Refresh()
 {
+  // A screen-off cover makes the text invisible. Updating or promoting it during that period can briefly put it
+  // above the cover before the next Z-order pass, which looks like a flash. Leave the last frame untouched until
+  // the cover is gone, then perform one normal refresh.
+  if (PollScreenCoverZOrder())
+    return;
   if (FullscreenHideRequested())
   {
+    if (!g_hiddenByFullscreen)
+      SettingsLog("taskbar display: hidden for fullscreen video/game (%s, quns=%d, covers=%d, same_monitor=%d)",
+                  g_fullscreenReason, g_fullscreenQuns, g_fullscreenCovers ? 1 : 0,
+                  g_fullscreenSameMonitor ? 1 : 0);
     g_hiddenByFullscreen = true;
     HideSide(0);
     HideSide(1);
@@ -1173,10 +1227,15 @@ void Refresh()
 
 void PollFullscreen()
 {
+  if (PollScreenCoverZOrder())
+    return;
   if (FullscreenHideRequested())
   {
     if (!g_hiddenByFullscreen)
     {
+      SettingsLog("taskbar display: hidden for fullscreen video/game (%s, quns=%d, covers=%d, same_monitor=%d)",
+                  g_fullscreenReason, g_fullscreenQuns, g_fullscreenCovers ? 1 : 0,
+                  g_fullscreenSameMonitor ? 1 : 0);
       g_hiddenByFullscreen = true;
       HideSide(0);
       HideSide(1);
@@ -1185,6 +1244,7 @@ void PollFullscreen()
   }
   if (g_hiddenByFullscreen)
   {
+    SettingsLog("taskbar display: restored after fullscreen video/game ended");
     g_hiddenByFullscreen = false;
     Refresh();
   }
@@ -1294,9 +1354,8 @@ void TaskbarDisplayShutdown()
   ResetWidthMemory();
   g_visible[0] = false;
   g_visible[1] = false;
-  g_topmostInitialized[0] = false;
-  g_topmostInitialized[1] = false;
   g_hiddenByFullscreen = false;
+  g_belowScreenCover = false;
   if (g_gdiplus)
     Gdiplus::GdiplusShutdown(g_gdiplusToken);
   g_gdiplusToken = 0;
