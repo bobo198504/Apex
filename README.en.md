@@ -28,6 +28,13 @@ A Windows tool set in the shape of PowerToys: each feature does one thing.
 
 Every feature **minds its own business**: its own switch, its own settings file, its own *Exclude* list.
 
+### English lunar month names
+
+The English interface uses Apex's original lunar month vocabulary to avoid confusion with Gregorian months:
+`Primon`, `Secundon`, `Terton`, `Quarton`, `Quinton`, `Sexon`, `Septon`, `Octavon`, `Nonon`, `Decimon`,
+`Hiemon`, and `Sacrion`. Leap months add the joined `Inter-` prefix; dates use unpadded Arabic numerals, for
+example `Interquarton 8`. Solar terms keep descriptive English translations rather than invented names.
+
 ## The two projects that bring their own engine
 
 **This smoothing engine has been embedded into a few applications individually**, and Apex steps aside for those

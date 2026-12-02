@@ -27,6 +27,12 @@
 
 每个功能**各管各的**：各有自己的开关、设置文件和「排除」名单。
 
+### 英文农历月份词
+
+英文界面使用 Apex 原创的农历月份词，避免与公历月份混淆：`Primon`、`Secundon`、`Terton`、
+`Quarton`、`Quinton`、`Sexon`、`Septon`、`Octavon`、`Nonon`、`Decimon`、`Hiemon`、`Sacrion`。
+闰月在词前连写 `Inter-`，日期用不补零的阿拉伯数字，例如 `Interquarton 8`。节气沿用描述性英文译名，不另造词。
+
 ## 与两个自带引擎的项目
 
 这套平滑引擎**对一些应用做了单独内嵌**，Apex 对它们让路——**不管对方的引擎有没有打开**：
