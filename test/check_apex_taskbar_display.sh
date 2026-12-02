@@ -23,6 +23,8 @@ if grep -q 'ApexTaskbarDisplayWnd' "$HOST" &&
    grep -q 'StableWidth' "$HOST" &&
    grep -q 'narrowSince' "$HOST" &&
    grep -q 'ResetWidthMemory' "$HOST" &&
+   grep -q 'g_widthLanguage' "$HOST" &&
+   grep -q 'if (g_widthLanguage != widthLanguage)' "$HOST" &&
    grep -q 'g_windows\[side\]' "$HOST" &&
    grep -q 'EffectiveTaskbarSide(allItems\[i\].side, iconsLeftAligned) == side' "$HOST" &&
    grep -q 'rightAligned ?' "$HOST" &&

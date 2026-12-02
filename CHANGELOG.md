@@ -5,6 +5,42 @@
 `*` 和 `+` 会变成同一种圆点，符号的区分就没了）。只写"改了什么"。
 -->
 
+## 1.13.13
+
+## 更新内容
+
+```
++ 版本号：主程序 1.13.13、系统状态 1.7.1
++ 农历英文改用 Primon、Quinton、Sacrion 等月份词，闰月使用 Inter- 前缀
+# 修复切换中英文后任务栏显示宽度仍沿用上一种语言的问题
+```
+
+## What's changed
+
+```
++ Versions: the host is 1.13.13 and System Status is 1.7.1
++ English lunar dates now use the Primon, Quinton, Sacrion month vocabulary with Inter- for leap months
+# Fixed taskbar items keeping the previous language's width after switching languages
+```
+
+## 1.13.12
+
+## 更新内容
+
+```
++ 版本号：主程序 1.13.12、系统状态 1.7.0
++ 日期新增「显示星期」开关，可在任务栏显示完整星期
++ 农历新增「节气」「宜忌」开关，可在农历后显示当天节气和黄历宜忌
+```
+
+## What's changed
+
+```
++ Versions: the host is 1.13.12 and System Status is 1.7.0
++ Date gained a "Show weekday" switch for the full weekday on the taskbar
++ Lunar date gained "Solar term" and "Yi / Ji" switches for the day's almanac details
+```
+
 ## 1.13.11
 
 ## 更新内容

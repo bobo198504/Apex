@@ -66,6 +66,36 @@ static void TestFormatting()
   Check(!std::strcmp(text, "74%"), "percentages are rounded and capped for reading");
   apex::system_status::FormatTemperature(false, 0.0, text, sizeof(text));
   Check(!std::strcmp(text, "--"), "a missing temperature stays honest instead of becoming zero");
+  Check(!std::strcmp(apex::system_status::WeekdayZh(3), "星期三") &&
+            !std::strcmp(apex::system_status::WeekdayEn(3), "Wednesday"),
+        "weekday names use the full 星期X / weekday form");
+  char lunarDateEn[64] = {};
+  apex::system_status::FormatLunarDateEn(1, 1, false, lunarDateEn,
+                                          sizeof(lunarDateEn));
+  Check(!std::strcmp(lunarDateEn, "Primon 1"),
+        "lunar month names use the project's Primon/Secundon vocabulary");
+  apex::system_status::FormatLunarDateEn(5, 5, false, lunarDateEn,
+                                          sizeof(lunarDateEn));
+  Check(!std::strcmp(lunarDateEn, "Quinton 5"),
+        "lunar days use an Arabic number without padding or an ordinal suffix");
+  apex::system_status::FormatLunarDateEn(4, 8, true, lunarDateEn,
+                                          sizeof(lunarDateEn));
+  Check(!std::strcmp(lunarDateEn, "Interquarton 8"),
+        "a leap month joins the Inter- prefix directly to the month word");
+  char lunarZh[512] = {}, lunarEn[512] = {};
+  apex::system_status::FormatLunarTaskbarText(
+      2026, 12, 7, "十月廿九", "10/29", true, true, lunarZh, sizeof(lunarZh),
+      lunarEn, sizeof(lunarEn));
+  Check(!std::strcmp(lunarZh, "十月廿九（大雪） 宜 祭祀 忌 诸事不宜") &&
+            !std::strcmp(lunarEn,
+                          "10/29 (Major Snow) Yi 祭祀 Ji 诸事不宜"),
+        "solar terms use full-width parentheses and 宜忌 follows in one line");
+  apex::system_status::FormatLunarTaskbarText(
+      2026, 12, 2, "十月廿四", "10/24", true, true, lunarZh, sizeof(lunarZh),
+      lunarEn, sizeof(lunarEn));
+  Check(!std::strcmp(lunarZh, "十月廿四 宜 祭祀 忌 嫁娶") &&
+            std::strstr(lunarZh, "（") == nullptr,
+        "a day without a solar term omits that segment instead of reserving a placeholder");
 
   unsigned bits = apex::system_status::kDefaultVisible;
   bits = SetVisible(bits, Metric::kGpu, true);
@@ -281,6 +311,61 @@ int main(int argc, char **argv)
   }
   Check(eachHasText, "every switch registers one distinct one-line taskbar slot");
   Check(lunarHasNoPrefix, "the lunar taskbar text does not repeat the 农历 prefix");
+  Check(std::strstr(warmed,
+                    "\"choiceId\":\"date_calendar_weekday\",\"choiceValue\":\"0\"") !=
+            nullptr,
+        "the date weekday switch starts off");
+  char dateText[512] = {};
+  Check(feature->taskbarText("SystemStatus:date_calendar", 1, dateText,
+                             sizeof(dateText)) == 1 &&
+            std::strstr(dateText, "星期") == nullptr,
+        "the date taskbar text omits the weekday while the switch is off");
+  Check(Set(feature, "date_calendar_weekday", "1"),
+        "the date weekday switch accepts its own independent value");
+  bool weekdayOn = false;
+  char dateWithWeekday[512] = {};
+  for (int tries = 0; tries < 20; ++tries)
+  {
+    feature->settingsJson(warmed, (int)sizeof(warmed));
+    weekdayOn =
+        std::strstr(warmed,
+                    "\"choiceId\":\"date_calendar_weekday\",\"choiceValue\":\"1\"") !=
+        nullptr;
+    if (feature->taskbarText("SystemStatus:date_calendar", 1, dateWithWeekday,
+                             sizeof(dateWithWeekday)) == 1 &&
+        std::strstr(dateWithWeekday, "星期") != nullptr)
+      break;
+    Sleep(100);
+  }
+  Check(weekdayOn &&
+            std::strstr(dateWithWeekday, "星期") != nullptr,
+        "turning the switch on adds 星期X to the date taskbar text");
+  Check(std::strstr(warmed,
+                    "\"choiceId\":\"lunar_solar_term\",\"choiceValue\":\"0\"") !=
+                nullptr &&
+            std::strstr(warmed,
+                        "\"choiceId\":\"lunar_yiji\",\"choiceValue\":\"0\"") !=
+                nullptr,
+        "the lunar solar-term and 宜忌 switches start off");
+  Check(Set(feature, "lunar_solar_term", "1") &&
+            Set(feature, "lunar_yiji", "1"),
+        "the lunar card accepts both optional switches independently");
+  bool lunarOptionalShown = false;
+  char lunarTaskbar[512] = {};
+  for (int tries = 0; tries < 20; ++tries)
+  {
+    feature->settingsJson(warmed, (int)sizeof(warmed));
+    lunarOptionalShown =
+        feature->taskbarText("SystemStatus:lunar_date", 1, lunarTaskbar,
+                             sizeof(lunarTaskbar)) == 1 &&
+        std::strstr(lunarTaskbar, " 宜 ") != nullptr &&
+        std::strstr(lunarTaskbar, " 忌 ") != nullptr;
+    if (lunarOptionalShown)
+      break;
+    Sleep(100);
+  }
+  Check(lunarOptionalShown,
+        "turning the lunar switches on appends available 宜忌 without a placeholder");
   for (const std::string &id : ids)
     if (id != "cpu_usage")
       Set(feature, id.c_str(), "0");

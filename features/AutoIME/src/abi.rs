@@ -231,7 +231,7 @@ pub struct ApexFeature {
 /// does not load.
 /// ⚠️ 24 -> 25: `status` gained optional `lines` (bilingual recent-connection rows) and `live` (re-read the
 /// document while the status card is visible). Another page-facing change, another exact-match bump.
-pub const APEX_ABI_VERSION: c_uint = 35;
+pub const APEX_ABI_VERSION: c_uint = 36;
 
 pub const APEX_FEATURE_ENABLED: c_uint = 1;
 

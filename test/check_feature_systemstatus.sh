@@ -107,15 +107,27 @@ node -e '
   if (params.some((p) => /^show_(cpu|memory|storage|gpu|clock|date|lunar)$/.test(p.toggleId))) process.exit(13);
   if (params.some((p) => !p.textZh || !p.textEn)) process.exit(6);
   if (params.some((p) => Array.isArray(p.lines) && p.lines.length)) process.exit(16);
-  const usageChoices = params.filter((p) => p.choiceId);
+  const usageChoices = params.filter((p) => p.choiceId && p.choiceId.endsWith("_unit"));
   if (usageChoices.length < 3 || usageChoices.some((p) => p.choiceValue !== "percent" ||
       p.choiceSwitch !== true || p.choiceOffValue !== "percent" ||
       (p.choiceOnValue !== "ghz" && p.choiceOnValue !== "gb"))) process.exit(17);
+  const dateChoice = params.find((p) => p.choiceId === "date_calendar_weekday");
+  if (!dateChoice || dateChoice.choiceSwitch !== true || dateChoice.choiceValue !== "1" ||
+      dateChoice.choiceOffValue !== "0" || dateChoice.choiceOnValue !== "1" ||
+      dateChoice.choiceLabelZh !== "显示星期") process.exit(18);
   if (!doc.summaryZh || !doc.summaryEn || doc.settingsFile !== "SystemStatus.ini") process.exit(7);
   const text = JSON.stringify(doc);
   if (/taskbar_font_size|taskbar_text_color/.test(text)) process.exit(8);
   const lunar = params.find((p) => p.toggleId === "lunar_date");
   if (!lunar || lunar.textZh.includes("农历") || lunar.textEn.includes("Lunar")) process.exit(9);
+  if (!/^(Inter)?(Primon|Secundon|Terton|Quarton|Quinton|Sexon|Septon|Octavon|Nonon|Decimon|Hiemon|Sacrion) \d+(?: \(| Yi|$)/.test(lunar.textEn)) process.exit(21);
+  const lunarChoices = lunar.choices || [];
+  if (lunarChoices.length !== 2 ||
+      lunarChoices[0].choiceId !== "lunar_solar_term" ||
+      lunarChoices[1].choiceId !== "lunar_yiji" ||
+      lunarChoices.some((c) => c.choiceSwitch !== true || c.choiceValue !== "1" ||
+        c.choiceOffValue !== "0" || c.choiceOnValue !== "1")) process.exit(19);
+  if (!/ 宜 .+ 忌 /.test(lunar.textZh)) process.exit(20);
   if (text.includes("农历 · 系统不支持")) process.exit(10);
   console.log(`  parsed ${params.length} one-line cards: ${gpuUsage.length} GPUs, ${diskUsage.length} partitions, ${ipAddresses.length} IP addresses`);
 ' "$DOCUMENT" || {
@@ -155,7 +167,10 @@ else
   say "the settings file is in the probe's own folder" FAIL
 fi
 if grep -q '^cpu_usage=1$' "$RUN/SystemStatus.ini" 2>/dev/null &&
-   grep -q '^net_down=0$' "$RUN/SystemStatus.ini" 2>/dev/null; then
+   grep -q '^net_down=0$' "$RUN/SystemStatus.ini" 2>/dev/null &&
+   grep -q '^date_calendar_weekday=1$' "$RUN/SystemStatus.ini" 2>/dev/null &&
+   grep -q '^lunar_solar_term=1$' "$RUN/SystemStatus.ini" 2>/dev/null &&
+   grep -q '^lunar_yiji=1$' "$RUN/SystemStatus.ini" 2>/dev/null; then
   say "each item's taskbar mapping is stored independently" ok
 else
   say "each item's taskbar mapping is stored independently" FAIL

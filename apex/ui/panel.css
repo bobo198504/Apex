@@ -257,6 +257,7 @@ body {
 .qorow .taskbar-side { display: flex; gap: 8px; flex: 0 0 auto; margin-left: 10px; }
 .qorow .taskbar-side .radiooption { font-size: 12px; color: var(--sub); }
 .status-choice { flex: 0 0 auto; margin-left: 8px; }
+.status-choice + .status-choice { margin-left: 4px; }
 .status-choice select { min-width: 68px; max-width: 92px; }
 
 /* ---- a control ---- */

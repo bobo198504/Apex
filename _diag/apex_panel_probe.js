@@ -779,9 +779,18 @@ check("both pages render without throwing", rendered, renderError);
       textZh: "服务已连接，最近一次代理连接成功。",
       textEn: "Service connected; the latest proxy connection succeeded.",
       live: true,
-      choiceId: "cpu_usage_unit", choiceValue: "percent",
-      choiceSwitch: true, choiceOnValue: "ghz", choiceOffValue: "percent",
-      choiceLabelZh: "实际单位", choiceLabelEn: "Real unit",
+      choices: [
+        {
+          choiceId: "cpu_usage_unit", choiceValue: "percent",
+          choiceSwitch: true, choiceOnValue: "ghz", choiceOffValue: "percent",
+          choiceLabelZh: "实际单位", choiceLabelEn: "Real unit"
+        },
+        {
+          choiceId: "lunar_solar_term", choiceValue: "0",
+          choiceSwitch: true, choiceOnValue: "1", choiceOffValue: "0",
+          choiceLabelZh: "节气", choiceLabelEn: "Solar term"
+        }
+      ],
       toggleId: "cpu_usage", toggleValue: 1, toggleLabelZh: "任务栏显示",
       toggleLabelEn: "Show on taskbar",
       lines: [
@@ -808,6 +817,15 @@ check("both pages render without throwing", rendered, renderError);
     }
     return null;
   }
+  function findAllByClassForStatus(node, want, depth, out) {
+    out = out || [];
+    if (!node || (depth || 0) > 8) return out;
+    if ((node.className || "").split(" ").indexOf(want) >= 0) out.push(node);
+    const kids = node.children || [];
+    for (let i = 0; i < kids.length; i++)
+      findAllByClassForStatus(kids[i], want, (depth || 0) + 1, out);
+    return out;
+  }
   const card = findByClassForStatus(elements["body"], "statuscard", 0);
   const text = findByClassForStatus(card, "statustext", 0);
   check("a feature's status answer gets a read-only card", !!card && !!text,
@@ -828,24 +846,34 @@ check("both pages render without throwing", rendered, renderError);
         "rows=" + lines.length);
   check("  and a live status card re-reads itself",
         intervalsOf(500).length === 1, "live timers=" + intervalsOf(500).length);
-  const choice = findByClassForStatus(card, "status-choice", 0);
-  let choiceInput = null;
-  (function findChoiceInput(node, depth) {
-    if (!node || (depth || 0) > 5 || choiceInput) return;
-    if (node.type === "checkbox") choiceInput = node;
-    (node.children || []).forEach((c) => findChoiceInput(c, (depth || 0) + 1));
-  })(choice, 0);
+  const choices = findAllByClassForStatus(card, "status-choice", 0);
+  function firstCheckbox(node) {
+    if (!node) return null;
+    if (node.type === "checkbox") return node;
+    const found = (node.children || []).map(firstCheckbox).find(Boolean);
+    return found || null;
+  }
+  const unitChoice = choices[0];
+  const termChoice = choices[1];
+  const unitInput = firstCheckbox(unitChoice);
+  const termInput = firstCheckbox(termChoice);
   const toggleCell = findByClassForStatus(card, "status-toggle", 0);
-  check("  a real-unit switch sits to the left of the taskbar switch",
-        !!choiceInput && !!toggleCell && card.children.indexOf(choice) < card.children.indexOf(toggleCell),
+  check("  several compact switches sit to the left of the taskbar switch",
+        choices.length === 2 && !!unitInput && !!termInput && !!toggleCell &&
+            card.children.indexOf(termChoice) < card.children.indexOf(toggleCell),
         card ? card.children.map((n) => n.className).join(",") : "-");
   sent.length = 0;
-  if (choiceInput) {
-    choiceInput.checked = true;
-    choiceInput.fire("change");
+  if (unitInput) {
+    unitInput.checked = true;
+    unitInput.fire("change");
   }
-  check("  and turning it on selects the real unit",
-        sent.some((m) => m.cmd === "setControl" && m.path === "cpu_usage_unit" && m.value === "ghz"),
+  if (termInput) {
+    termInput.checked = true;
+    termInput.fire("change");
+  }
+  check("  and each switch sends its own control",
+        sent.some((m) => m.cmd === "setControl" && m.path === "cpu_usage_unit" && m.value === "ghz") &&
+            sent.some((m) => m.cmd === "setControl" && m.path === "lunar_solar_term" && m.value === "1"),
         JSON.stringify(sent));
   P.stopLiveGroups();
 }

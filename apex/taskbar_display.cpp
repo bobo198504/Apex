@@ -80,6 +80,7 @@ bool g_gdiplus = false;
 bool g_visible[2] = {false, false};
 bool g_hiddenByFullscreen = false;
 bool g_belowScreenCover = false;
+int g_widthLanguage = -1;
 
 struct WidthMemory
 {
@@ -1203,6 +1204,12 @@ bool PollScreenCoverZOrder()
 
 void Refresh()
 {
+  const int widthLanguage = UiIsChinese() ? 1 : 0;
+  if (g_widthLanguage != widthLanguage)
+  {
+    g_widthLanguage = widthLanguage;
+    ResetWidthMemory();
+  }
   // A screen-off cover makes the text invisible. Updating or promoting it during that period can briefly put it
   // above the cover before the next Z-order pass, which looks like a flash. Leave the last frame untouched until
   // the cover is gone, then perform one normal refresh.
@@ -1356,6 +1363,7 @@ void TaskbarDisplayShutdown()
   g_visible[1] = false;
   g_hiddenByFullscreen = false;
   g_belowScreenCover = false;
+  g_widthLanguage = -1;
   if (g_gdiplus)
     Gdiplus::GdiplusShutdown(g_gdiplusToken);
   g_gdiplusToken = 0;

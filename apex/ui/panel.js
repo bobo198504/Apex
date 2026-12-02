@@ -381,33 +381,38 @@ function statusCard(p, slot) {
     body.appendChild(list);
   }
   card.appendChild(body);
-  if (p.choiceId && p.choiceSwitch) {
-    var unitCell = el("span", "swcell status-choice");
-    var unitLabel = S.lang === "zh" ? (p.choiceLabelZh || "实际单位") : (p.choiceLabelEn || "Real unit");
-    unitCell.appendChild(el("span", "swtxt", unitLabel));
-    unitCell.appendChild(switchBox(p.choiceValue === p.choiceOnValue, function (on) {
-      sendControl(slot, p.choiceId, on ? p.choiceOnValue : p.choiceOffValue);
-    }));
-    card.appendChild(unitCell);
-  } else if (p.choiceId) {
+  var choices = Array.isArray(p.choices) && p.choices.length ? p.choices : (p.choiceId ? [p] : []);
+  choices.forEach(function (choice) {
+    if (choice.choiceSwitch) {
+      var switchCell = el("span", "swcell status-choice");
+      var switchLabel = S.lang === "zh"
+        ? (choice.choiceLabelZh || "实际单位")
+        : (choice.choiceLabelEn || "Real unit");
+      switchCell.appendChild(el("span", "swtxt", switchLabel));
+      switchCell.appendChild(switchBox(choice.choiceValue === choice.choiceOnValue, function (on) {
+        sendControl(slot, choice.choiceId, on ? choice.choiceOnValue : choice.choiceOffValue);
+      }));
+      card.appendChild(switchCell);
+      return;
+    }
     var choiceCell = el("span", "status-choice");
-    var choice = el("select", "compact");
-    (p.choiceOptions || []).forEach(function (o) {
+    var dropdown = el("select", "compact");
+    (choice.choiceOptions || []).forEach(function (o) {
       var option = el("option", null,
         S.lang === "zh" ? (o.labelZh || o.value) : (o.labelEn || o.value));
       option.value = o.value;
-      if (o.value === p.choiceValue) option.selected = true;
-      choice.appendChild(option);
+      if (o.value === choice.choiceValue) option.selected = true;
+      dropdown.appendChild(option);
     });
-    var choiceLast = p.choiceValue;
-    choice.addEventListener("change", function () {
-      if (choice.value === choiceLast) return;
-      choiceLast = choice.value;
-      sendControl(slot, p.choiceId, choice.value);
+    var choiceLast = choice.choiceValue;
+    dropdown.addEventListener("change", function () {
+      if (dropdown.value === choiceLast) return;
+      choiceLast = dropdown.value;
+      sendControl(slot, choice.choiceId, dropdown.value);
     });
-    choiceCell.appendChild(choice);
+    choiceCell.appendChild(dropdown);
     card.appendChild(choiceCell);
-  }
+  });
   if (p.toggleId) {
     var cell = el("span", "swcell status-toggle");
     var swLabel = S.lang === "zh" ? (p.toggleLabelZh || "") : (p.toggleLabelEn || "");

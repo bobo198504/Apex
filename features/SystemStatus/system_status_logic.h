@@ -4,9 +4,13 @@
 // Pure rules for SystemStatus. No Windows types live here, so the gate can exercise the same
 // visibility and number-formatting code that the DLL uses.
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+
+#include "almanac_data.h"
 
 namespace apex {
 namespace system_status {
@@ -120,14 +124,114 @@ inline void FormatTemperature(bool available, double celsius, char *out, int out
 
 inline const char *WeekdayZh(int weekday)
 {
-  static const char *names[] = {"周日", "周一", "周二", "周三", "周四", "周五", "周六"};
+  static const char *names[] = {"星期日", "星期一", "星期二", "星期三",
+                                "星期四", "星期五", "星期六"};
   return weekday >= 0 && weekday < 7 ? names[weekday] : "";
 }
 
 inline const char *WeekdayEn(int weekday)
 {
-  static const char *names[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
+  static const char *names[] = {"Sunday", "Monday", "Tuesday", "Wednesday",
+                                "Thursday", "Friday", "Saturday"};
   return weekday >= 0 && weekday < 7 ? names[weekday] : "";
+}
+
+inline const char *LunarMonthEn(int month)
+{
+  static const char *names[] = {
+      "", "Primon", "Secundon", "Terton", "Quarton", "Quinton", "Sexon",
+      "Septon", "Octavon", "Nonon", "Decimon", "Hiemon", "Sacrion"};
+  return month >= 1 && month <= 12 ? names[month] : "";
+}
+
+inline void FormatLunarDateEn(int month, int day, bool leap, char *out, int outSize)
+{
+  if (!out || outSize <= 0)
+    return;
+  const char *base = LunarMonthEn(month);
+  if (!base[0] || day < 1 || day > 30)
+  {
+    std::snprintf(out, (size_t)outSize, "--");
+    return;
+  }
+  if (!leap)
+  {
+    std::snprintf(out, (size_t)outSize, "%s %d", base, day);
+    return;
+  }
+  char lower[32] = {};
+  std::snprintf(lower, sizeof(lower), "%s", base);
+  lower[0] = (char)std::tolower((unsigned char)lower[0]);
+  std::snprintf(out, (size_t)outSize, "Inter%s %d", lower, day);
+}
+
+inline long long DaysFromCivil(int year, unsigned month, unsigned day)
+{
+  year -= month <= 2;
+  const int era = (year >= 0 ? year : year - 399) / 400;
+  const unsigned yearOfEra = (unsigned)(year - era * 400);
+  const unsigned dayOfYear =
+      (153u * (month + (month > 2 ? (unsigned)-3 : 9u)) + 2u) / 5u + day - 1u;
+  const unsigned dayOfEra =
+      yearOfEra * 365u + yearOfEra / 4u - yearOfEra / 100u + dayOfYear;
+  return (long long)era * 146097LL + (long long)dayOfEra - 719468LL;
+}
+
+inline const AlmanacDay *AlmanacForDate(int year, int month, int day)
+{
+  if (year < kAlmanacStartYear || year > kAlmanacEndYear || month < 1 || month > 12 ||
+      day < 1 || day > 31)
+    return nullptr;
+  const long long index =
+      DaysFromCivil(year, (unsigned)month, (unsigned)day) -
+      DaysFromCivil(kAlmanacStartYear, 1, 1);
+  return index >= 0 && (size_t)index < kAlmanacDayCount ? &kAlmanacDays[index] : nullptr;
+}
+
+inline void AppendAlmanacText(char *out, size_t outSize, size_t *used, const char *format,
+                              const char *value)
+{
+  if (!out || !outSize || !used || *used >= outSize)
+    return;
+  const int written = std::snprintf(out + *used, outSize - *used, format, value);
+  if (written > 0)
+    *used += std::min((size_t)written, outSize - *used - 1);
+}
+
+inline void FormatLunarTaskbarText(int year, int month, int day, const char *baseZh,
+                                   const char *baseEn, bool showSolarTerm, bool showYiJi,
+                                   char *zhOut, int zhSize, char *enOut, int enSize)
+{
+  if (!zhOut || zhSize <= 0 || !enOut || enSize <= 0)
+    return;
+  std::snprintf(zhOut, (size_t)zhSize, "%s", baseZh ? baseZh : "");
+  std::snprintf(enOut, (size_t)enSize, "%s", baseEn ? baseEn : "");
+  const AlmanacDay *almanac = AlmanacForDate(year, month, day);
+  if (!almanac)
+    return;
+  size_t zhUsed = std::strlen(zhOut);
+  size_t enUsed = std::strlen(enOut);
+  if (showSolarTerm && almanac->term)
+  {
+    AppendAlmanacText(zhOut, (size_t)zhSize, &zhUsed, "（%s）",
+                      kAlmanacTermsZh[almanac->term]);
+    AppendAlmanacText(enOut, (size_t)enSize, &enUsed, " (%s)",
+                      kAlmanacTermsEn[almanac->term]);
+  }
+  if (showYiJi && almanac->yi)
+  {
+    AppendAlmanacText(zhOut, (size_t)zhSize, &zhUsed, " 宜 %s",
+                      kAlmanacActivities[almanac->yi]);
+    AppendAlmanacText(enOut, (size_t)enSize, &enUsed, " Yi %s",
+                      kAlmanacActivities[almanac->yi]);
+  }
+  if (showYiJi && almanac->ji)
+  {
+    AppendAlmanacText(zhOut, (size_t)zhSize, &zhUsed, " 忌 %s",
+                      kAlmanacActivities[almanac->ji]);
+    AppendAlmanacText(enOut, (size_t)enSize, &enUsed, " Ji %s",
+                      kAlmanacActivities[almanac->ji]);
+  }
 }
 
 } // namespace system_status

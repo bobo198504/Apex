@@ -45,7 +45,7 @@ using apex::system_status::WeekdayEn;
 using apex::system_status::WeekdayZh;
 
 const char *kId = "SystemStatus";
-const char *kVersion = "1.5.4";
+const char *kVersion = "1.7.1";
 constexpr int kMaxMetrics = 64;
 constexpr int kMaxMetricId = 96;
 constexpr int kMaxVolumes = 12;
@@ -323,6 +323,10 @@ bool DefaultMetricVisible(const char *id)
          !std::strcmp(id, "cpu_usage") || !std::strcmp(id, "ram_usage") ||
          !std::strcmp(id, "clock");
 }
+
+const char *kDateWeekdaySetting = "date_calendar_weekday";
+const char *kLunarSolarTermSetting = "lunar_solar_term";
+const char *kLunarYiJiSetting = "lunar_yiji";
 
 bool SettingVisible(const Settings &settings, const char *id)
 {
@@ -1711,8 +1715,8 @@ struct LunarReader
     LunarDayZh(dayNumber, dayZh, sizeof(dayZh));
     _snprintf(zhOut, zhSize, "%s%s%s", leap ? "闰" : "", LunarMonthZh(monthNumber),
               dayZh);
-    _snprintf(enOut, enSize, "%s%d/%d", leap ? "leap " : "", (int)monthNumber,
-              (int)dayNumber);
+    apex::system_status::FormatLunarDateEn((int)monthNumber, (int)dayNumber, leap,
+                                           enOut, enSize);
     char sexagenary[64] = {};
     SexagenaryYear(local.wYear, sexagenary, sizeof(sexagenary));
     if (yearOut && yearSize > 0)
@@ -2423,14 +2427,29 @@ void BuildSnapshot(const Reading &reading, const Settings &settings,
   if (metric >= 0)
   {
     MetricSnapshot &m = next.metrics[metric];
-    _snprintf(m.statusZh, sizeof(m.statusZh), "日期 · %04u-%02u-%02u %s",
-              local.wYear, local.wMonth, local.wDay, WeekdayZh(local.wDayOfWeek));
-    _snprintf(m.statusEn, sizeof(m.statusEn), "Date · %04u-%02u-%02u %s",
-              local.wYear, local.wMonth, local.wDay, WeekdayEn(local.wDayOfWeek));
-    _snprintf(m.shortText, sizeof(m.shortText), "%04u-%02u-%02u",
-              local.wYear, local.wMonth, local.wDay);
-    _snprintf(m.shortEn, sizeof(m.shortEn), "%04u-%02u-%02u",
-              local.wYear, local.wMonth, local.wDay);
+    const bool showWeekday = SettingVisible(settings, kDateWeekdaySetting);
+    if (showWeekday)
+    {
+      _snprintf(m.statusZh, sizeof(m.statusZh), "日期 · %04u-%02u-%02u %s",
+                local.wYear, local.wMonth, local.wDay, WeekdayZh(local.wDayOfWeek));
+      _snprintf(m.statusEn, sizeof(m.statusEn), "Date · %04u-%02u-%02u %s",
+                local.wYear, local.wMonth, local.wDay, WeekdayEn(local.wDayOfWeek));
+      _snprintf(m.shortText, sizeof(m.shortText), "%04u-%02u-%02u %s",
+                local.wYear, local.wMonth, local.wDay, WeekdayZh(local.wDayOfWeek));
+      _snprintf(m.shortEn, sizeof(m.shortEn), "%04u-%02u-%02u %s",
+                local.wYear, local.wMonth, local.wDay, WeekdayEn(local.wDayOfWeek));
+    }
+    else
+    {
+      _snprintf(m.statusZh, sizeof(m.statusZh), "日期 · %04u-%02u-%02u",
+                local.wYear, local.wMonth, local.wDay);
+      _snprintf(m.statusEn, sizeof(m.statusEn), "Date · %04u-%02u-%02u",
+                local.wYear, local.wMonth, local.wDay);
+      _snprintf(m.shortText, sizeof(m.shortText), "%04u-%02u-%02u",
+                local.wYear, local.wMonth, local.wDay);
+      _snprintf(m.shortEn, sizeof(m.shortEn), "%04u-%02u-%02u",
+                local.wYear, local.wMonth, local.wDay);
+    }
   }
   metric = AddMetric(next, "lunar_date", "农历", "Lunar date");
   if (metric >= 0)
@@ -2438,10 +2457,14 @@ void BuildSnapshot(const Reading &reading, const Settings &settings,
     MetricSnapshot &m = next.metrics[metric];
     if (reading.hasLunar)
     {
-      _snprintf(m.statusZh, sizeof(m.statusZh), "%s", reading.lunarZh);
-      _snprintf(m.statusEn, sizeof(m.statusEn), "%s", reading.lunarEn);
-      _snprintf(m.shortText, sizeof(m.shortText), "%s", reading.lunarZh);
-      _snprintf(m.shortEn, sizeof(m.shortEn), "%s", reading.lunarEn);
+      const bool showSolarTerm = SettingVisible(settings, kLunarSolarTermSetting);
+      const bool showYiJi = SettingVisible(settings, kLunarYiJiSetting);
+      apex::system_status::FormatLunarTaskbarText(
+          local.wYear, local.wMonth, local.wDay, reading.lunarZh, reading.lunarEn,
+          showSolarTerm, showYiJi, m.statusZh, sizeof(m.statusZh), m.statusEn,
+          sizeof(m.statusEn));
+      CopyText(m.shortText, sizeof(m.shortText), m.statusZh);
+      CopyText(m.shortEn, sizeof(m.shortEn), m.statusEn);
     }
     else
     {
@@ -2559,6 +2582,29 @@ int SettingsJson(char *out, int outSize)
       AppendText(out, outSize, off,
                  "\",\"choiceLabelZh\":\"实际单位\",\"choiceLabelEn\":\"Real unit\"");
     }
+    else if (!std::strcmp(metric.id, "date_calendar"))
+    {
+      const bool showWeekday = SettingVisible(settings, kDateWeekdaySetting);
+      AppendText(out, outSize, off,
+                 ",\"choiceId\":\"%s\",\"choiceValue\":\"%d\",\"choiceSwitch\":true,"
+                 "\"choiceOffValue\":\"0\",\"choiceOnValue\":\"1\","
+                 "\"choiceLabelZh\":\"显示星期\",\"choiceLabelEn\":\"Show weekday\"",
+                 kDateWeekdaySetting, showWeekday ? 1 : 0);
+    }
+    else if (!std::strcmp(metric.id, "lunar_date"))
+    {
+      const bool solarTerm = SettingVisible(settings, kLunarSolarTermSetting);
+      const bool yiJi = SettingVisible(settings, kLunarYiJiSetting);
+      AppendText(out, outSize, off,
+                 ",\"choices\":["
+                 "{\"choiceId\":\"%s\",\"choiceValue\":\"%d\",\"choiceSwitch\":true,"
+                 "\"choiceOffValue\":\"0\",\"choiceOnValue\":\"1\","
+                 "\"choiceLabelZh\":\"节气\",\"choiceLabelEn\":\"Solar term\"},"
+                 "{\"choiceId\":\"%s\",\"choiceValue\":\"%d\",\"choiceSwitch\":true,"
+                 "\"choiceOffValue\":\"0\",\"choiceOnValue\":\"1\","
+                 "\"choiceLabelZh\":\"宜忌\",\"choiceLabelEn\":\"Yi / Ji\"}]",
+                 kLunarSolarTermSetting, solarTerm ? 1 : 0, kLunarYiJiSetting, yiJi ? 1 : 0);
+    }
     AppendText(out, outSize, off,
                ",\"toggleId\":\"%s\",\"toggleLabelZh\":\"任务栏显示\","
                "\"toggleLabelEn\":\"Show on taskbar\",\"toggleValue\":%d}",
@@ -2596,6 +2642,39 @@ int SetControl(const char *path, const char *value)
   bool on = false;
   if (!ParseBool(value, &on))
     return 0;
+  if (!std::strcmp(path, kDateWeekdaySetting))
+  {
+    bool changed = false;
+    EnterCriticalSection(&g_lock);
+    const bool before = SettingVisible(g_settings, kDateWeekdaySetting);
+    SetSettingVisible(g_settings, kDateWeekdaySetting, on);
+    changed = before != on;
+    LeaveCriticalSection(&g_lock);
+    if (changed)
+    {
+      SaveSettings();
+      if (g_sampleWake)
+        SetEvent(g_sampleWake);
+    }
+    return 1;
+  }
+  if (!std::strcmp(path, kLunarSolarTermSetting) ||
+      !std::strcmp(path, kLunarYiJiSetting))
+  {
+    bool changed = false;
+    EnterCriticalSection(&g_lock);
+    const bool before = SettingVisible(g_settings, path);
+    SetSettingVisible(g_settings, path, on);
+    changed = before != on;
+    LeaveCriticalSection(&g_lock);
+    if (changed)
+    {
+      SaveSettings();
+      if (g_sampleWake)
+        SetEvent(g_sampleWake);
+    }
+    return 1;
+  }
   bool recognized = false;
   bool changed = false;
   EnterCriticalSection(&g_lock);

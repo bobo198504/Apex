@@ -1,5 +1,51 @@
 # Apex 测试状态记录
 
+## 2026-12-02 — Apex 1.13.13 / SystemStatus 1.7.1
+
+本轮修改宿主任务栏宽度缓存和系统状态英文农历词表。
+
+- `apex/build.sh`：通过
+- `check_apex_taskbar_display`：通过（检测到界面语言变化时清空宽度缓存并重测）
+- `check_feature_systemstatus`：通过（`Primon 1`、`Quinton 5`、`Interquarton 8`）
+- `check_apex_language`：通过
+- `check_apex_package`：通过（便携包包含全部 8 个公开功能，且不含设置或日志）
+- `check_apex_deploy`：通过（替换程序、保留用户数据）
+- `check_apex_docs`：通过
+- 已部署到 `D:\App protable\Apex`；`apex.exe` 和 `SystemStatus.dll` 与构建产物 SHA-256 一致
+- 部署日志确认 `System Status v1.7.1 enabled`
+- 便携包：`build/Apex-1.13.13-portable.zip`
+
+中英文来回切换后的实际任务栏占位由用户验证。
+
+## 2026-12-02 — Apex 1.13.12 / ABI 36 / SystemStatus 1.7.0
+
+本轮修改宿主 ABI、设置面板的状态卡多开关、AutoIME 的 ABI 副本和系统状态。
+
+- `apex/build.sh`：通过；全部插件按 ABI 36 重建
+- `check_feature_systemstatus`：通过（节气全角括号、无节气省略、宜忌追加、两个开关独立保存）
+- `check_apex_panel`：通过（同一状态卡显示两个独立紧凑开关）
+- `check_apex_modular`：通过（ABI 36，C 与 Rust 结构尺寸一致）
+- `check_apex_docs`：通过
+- 构建层：**26 / 27 通过**；唯一失败仍是工具会话中的媒体控制黑窗淡出计时（首帧读取为 -1 ms、恢复和销毁
+  轮询超时）。MediaControl 源码本轮未改，ABI 加载和它其余检查均通过
+- 已部署到 `D:\App protable\Apex`；主程序、设置面板和 SystemStatus.dll 与构建产物 SHA-256 一致
+- 部署日志确认 `System Status v1.7.0 enabled`
+
+节气与宜忌的实际任务栏视觉由用户验证。
+
+## 2026-12-02 — SystemStatus 1.6.0
+
+本轮只修改系统状态：日期卡新增默认关闭的「显示星期」开关。
+
+- `apex/build.sh`：通过
+- `check_feature_systemstatus`：通过（默认关闭、独立保存、开启后任务栏日期包含 `星期X`）
+- `check_feature_chart`：通过（控件文档仍是有效 JSON）
+- `check_apex_docs`：通过
+- 部署脚本自动选择 `feature:SystemStatus` 专项门，两项通过
+- 已部署到 `D:\App protable\Apex`；构建 DLL 与部署 DLL 的 SHA-256 一致
+
+用户验证：部署文件正确；旧宿主重开后，日期“显示星期”开关正常生效。
+
 ## 2026-11-28 — Apex 1.13.11
 
 用户验证：最大化消失已修复。熄屏时文字仍会周期性闪一下。原因是 1 秒 `Refresh()` 仍先提升并更新文字窗，

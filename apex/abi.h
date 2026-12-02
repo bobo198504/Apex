@@ -220,7 +220,9 @@
 // their right cells, so a two-line block can show `model  balance` above `●  countdown` with the same right edge.
 // 34 -> 35: a taskbar area may name the key it replaces (`previousKey`). When a feature must move a persisted item
 // from a temporary identity to a stable one, the host renames that key in place instead of appending it at the end.
-#define APEX_ABI_VERSION 35u
+// 35 -> 36: a `status` card may carry several compact choices in `choices`, using the same shape as the original
+// single choice. The page draws each one before the taskbar switch; SystemStatus uses it for 节气 and 宜忌.
+#define APEX_ABI_VERSION 36u
 
 #ifdef __cplusplus
 extern "C" {
@@ -650,6 +652,8 @@ typedef struct ApexFeature
   //                 that switch. Options use the same `{value,labelZh,labelEn}` shape as `select`; choosing one
   //                 sends that value through `setControl` to `choiceId`. With `choiceSwitch:true` the same place
   //                 draws a boolean switch instead: `choiceOnValue`/`choiceOffValue` are sent based on its state.
+  //                 OPTIONAL `choices` is an array of those same choice objects (ABI 35 -> 36), for a status card
+  //                 that needs more than one compact control. `choiceId` remains the one-choice spelling.
   //   * `list`   -- a list of strings the user edits. THE FEATURE OWNS THE LIST: where it lives, what it
   //                 means, whether it is used at all. Apex provides the editor and nothing else -- a
   //                 blacklist is not something every feature has, so it is not something the host knows
