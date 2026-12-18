@@ -104,6 +104,10 @@ node -e '
   if (diskUsage.length < 1 || diskTemp.length !== diskUsage.length) process.exit(12);
   if (diskRead.length !== diskUsage.length || diskWrite.length !== diskUsage.length) process.exit(14);
   if (ipAddresses.length < 1) process.exit(15);
+  const networkRates = params.filter((p) => p.toggleId === "net_down" || p.toggleId === "net_up");
+  if (networkRates.length !== 2 ||
+      networkRates.some((p) => !/\b(B\/s|KB\/s|MB\/s|GB\/s|TB\/s)\b/.test(p.textZh) ||
+          /\b(bps|Kbps|Mbps|Gbps|Tbps)\b/.test(p.textZh))) process.exit(22);
   if (params.some((p) => /^show_(cpu|memory|storage|gpu|clock|date|lunar)$/.test(p.toggleId))) process.exit(13);
   if (params.some((p) => !p.textZh || !p.textEn)) process.exit(6);
   if (params.some((p) => Array.isArray(p.lines) && p.lines.length)) process.exit(16);

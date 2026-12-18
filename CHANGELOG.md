@@ -5,6 +5,24 @@
 `*` 和 `+` 会变成同一种圆点，符号的区分就没了）。只写"改了什么"。
 -->
 
+## 1.13.14
+
+## 更新内容
+
+```
++ 版本号：主程序 1.13.14、系统状态 1.7.3
++ 系统状态网速单位统一使用 B/s、KB/s、MB/s、GB/s、TB/s
+# 修复农历初十导致 Apex 无法运行、启动后自动退出的问题
+```
+
+## What's changed
+
+```
++ Versions: the host is 1.13.14 and System Status is 1.7.3
++ System Status now consistently uses B/s, KB/s, MB/s, GB/s and TB/s for network speeds
+# Fixed Apex failing to run or exiting after startup on the tenth day of a Chinese lunar month
+```
+
 ## 1.13.13
 
 ## 更新内容

@@ -40,12 +40,13 @@ namespace {
 using apex::system_status::FormatPercent;
 using apex::system_status::FormatRate;
 using apex::system_status::FormatTemperature;
+using apex::system_status::LunarDayZh;
 using apex::system_status::ParseBool;
 using apex::system_status::WeekdayEn;
 using apex::system_status::WeekdayZh;
 
 const char *kId = "SystemStatus";
-const char *kVersion = "1.7.1";
+const char *kVersion = "1.7.3";
 constexpr int kMaxMetrics = 64;
 constexpr int kMaxMetricId = 96;
 constexpr int kMaxVolumes = 12;
@@ -597,26 +598,6 @@ const char *LunarMonthZh(int month)
       "", "正月", "二月", "三月", "四月", "五月", "六月",
       "七月", "八月", "九月", "十月", "冬月", "腊月"};
   return month >= 1 && month <= 12 ? names[month] : "";
-}
-
-void LunarDayZh(int day, char *out, int outSize)
-{
-  static const char *digits[] = {"", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
-  if (day <= 0 || day > 30)
-  {
-    _snprintf(out, outSize, "%d", day);
-    return;
-  }
-  if (day <= 10)
-    _snprintf(out, outSize, "初%s", digits[day]);
-  else if (day < 20)
-    _snprintf(out, outSize, "十%s", digits[day - 10]);
-  else if (day == 20)
-    _snprintf(out, outSize, "二十");
-  else if (day < 30)
-    _snprintf(out, outSize, "廿%s", digits[day - 20]);
-  else
-    _snprintf(out, outSize, "三十");
 }
 
 void SexagenaryYear(int gregorianYear, char *out, int outSize)
@@ -1711,10 +1692,8 @@ struct LunarReader
         monthText.find("閏") != std::string::npos ||
         monthText.find("Leap") != std::string::npos ||
         monthText.find("leap") != std::string::npos;
-    char dayZh[32] = {};
-    LunarDayZh(dayNumber, dayZh, sizeof(dayZh));
     _snprintf(zhOut, zhSize, "%s%s%s", leap ? "闰" : "", LunarMonthZh(monthNumber),
-              dayZh);
+              LunarDayZh((int)dayNumber));
     apex::system_status::FormatLunarDateEn((int)monthNumber, (int)dayNumber, leap,
                                            enOut, enSize);
     char sexagenary[64] = {};

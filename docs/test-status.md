@@ -1,5 +1,30 @@
 # Apex 测试状态记录
 
+## 2026-12-18 — Apex 1.13.14 / SystemStatus 1.7.3
+
+本轮发布 Apex 1.13.14：修复系统状态在农历初十因越界读取日期名称表而导致的启动崩溃，并带上上一轮尚未发布的网速单位大小写修复。农历初一至三十改由完整的静态表提供，并逐一验证全部日名。
+
+- release 模式 `apex/build.sh`：通过
+- `check_feature_systemstatus`：通过（初一至三十全部匹配，`初十`、`二十`、`三十` 有明确文本，`0`、`31` 返回空字符串；真实 DLL 在当前农历初十正常启动并完成采样）
+- `check_feature_chart`：通过
+- `check_apex_docs`：通过
+- `test/run_all.sh --assembly`：构建层全通过；37 扇中 33 扇通过。`check_apex_icons`、`check_apex_endtoend`、`check_apex_persist`、`check_apex_flyout` 是 `docs/rules/gates.md` 已记录的 4 项工具进程树环境性红（无托盘图标、注入滚轮未取得），独立 `Start-Process` 对照仍为同一症状；未修改任何门来迁就
+- `check_apex_package`：通过；`build/Apex-1.13.14-portable.zip`，3,352,521 字节，SHA-256 `A20B3F912C0AAAF83C72595EA3F3A79DBF55ADDE365E393B308CE4F05FD29136`
+- 已部署到 `D:\App protable\Apex`；`apex.exe`（`D844BD533820119B7932D0EF9412B4A753DF6657851812129368680E1891AADD`）与 `SystemStatus.dll`（`D975F4110DE6FA6FF7F81E7A259A0CCA21322CC67D26F6CD516F9745F64FFF23`）均与 release 构建产物 SHA-256 一致
+- 部署日志确认 `System Status v1.7.3 enabled`、`tray icon added`、`wheel hook installed`、`features live: 8`；进程保持运行且响应正常，部署后未再出现 Apex 崩溃事件
+
+## 2026-12-17 — SystemStatus 1.7.2
+
+本轮检查系统状态网速显示：Windows 采样的字节/秒继续直接按字节速率显示，单位中的 `B` 固定大写。
+
+- `apex/build.sh`：通过
+- `check_feature_systemstatus`：通过（`1048576 B/s → 1.0 MB/s`，界面只使用 `B/s`、`KB/s`、`MB/s`、`GB/s`、`TB/s`）
+- `check_feature_chart`：通过
+- `check_apex_docs`：通过
+- 已部署到 `D:\App protable\Apex`
+
+网速在真实流量下的显示数值由用户验证。
+
 ## 2026-12-02 — Apex 1.13.13 / SystemStatus 1.7.1
 
 本轮修改宿主任务栏宽度缓存和系统状态英文农历词表。

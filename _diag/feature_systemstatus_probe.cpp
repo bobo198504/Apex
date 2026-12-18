@@ -62,6 +62,9 @@ static void TestFormatting()
   Check(!std::strcmp(text, "1.5 KB/s"), "1024-boundary switches to KB and keeps one decimal");
   apex::system_status::FormatRate(1572864.0, text, sizeof(text));
   Check(!std::strcmp(text, "1.5 MB/s"), "large rates use MB/s");
+  apex::system_status::FormatRate(1048576.0, text, sizeof(text));
+  Check(!std::strcmp(text, "1.0 MB/s"),
+        "network speed keeps uppercase B for bytes per second");
   apex::system_status::FormatPercent(73.6, text, sizeof(text));
   Check(!std::strcmp(text, "74%"), "percentages are rounded and capped for reading");
   apex::system_status::FormatTemperature(false, 0.0, text, sizeof(text));
@@ -69,6 +72,23 @@ static void TestFormatting()
   Check(!std::strcmp(apex::system_status::WeekdayZh(3), "星期三") &&
             !std::strcmp(apex::system_status::WeekdayEn(3), "Wednesday"),
         "weekday names use the full 星期X / weekday form");
+  static const char *expectedLunarDays[] = {
+      "",     "初一", "初二", "初三", "初四", "初五", "初六", "初七",
+      "初八", "初九", "初十", "十一", "十二", "十三", "十四", "十五",
+      "十六", "十七", "十八", "十九", "二十", "廿一", "廿二", "廿三",
+      "廿四", "廿五", "廿六", "廿七", "廿八", "廿九", "三十"};
+  bool lunarDaysOk = true;
+  for (int day = 1; day <= 30; ++day)
+    if (std::strcmp(apex::system_status::LunarDayZh(day), expectedLunarDays[day]))
+    {
+      lunarDaysOk = false;
+      std::printf("    lunar day %d returned \"%s\", expected \"%s\"\n", day,
+                  apex::system_status::LunarDayZh(day), expectedLunarDays[day]);
+    }
+  Check(lunarDaysOk, "all 30 lunar day names are in bounds, including 初十");
+  Check(!std::strcmp(apex::system_status::LunarDayZh(0), "") &&
+            !std::strcmp(apex::system_status::LunarDayZh(31), ""),
+        "out-of-range lunar days return an empty string without indexing the table");
   char lunarDateEn[64] = {};
   apex::system_status::FormatLunarDateEn(1, 1, false, lunarDateEn,
                                           sizeof(lunarDateEn));

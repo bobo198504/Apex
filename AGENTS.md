@@ -317,7 +317,7 @@ Git-bash 启动**，很容易把启动开销记到构建或门上（这个项目
 | VolumeLock | `const char *kVersion = "1.0.0";` | `features/VolumeLock/feature_volumelock.cpp` |
 | ComputeManager | `const char *kVersion = "1.9.6";` | `features/ComputeManager/feature_computemanager.cpp` |
 | Wallpaper | `const char *kVersion = "1.2.0";` | `features/Wallpaper/feature_wallpaper.cpp` |
-| SystemStatus | `const char *kVersion = "1.7.1";` | `features/SystemStatus/feature_systemstatus.cpp` |
+| SystemStatus | `const char *kVersion = "1.7.3";` | `features/SystemStatus/feature_systemstatus.cpp` |
 
 **按幅度定号**（用户指定的口径）：
 
